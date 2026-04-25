@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privatøkonomi – Andreas & Thea</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#0f1117;--card:#1a1d27;--card2:#20243a;--border:#2a2f45;--text:#e8eaf0;--muted:#7a82a0;--green:#3dd68c;--red:#f5685e;--blue:#5b8dee;--yellow:#f5c542;--purple:#b06de3;--teal:#38d9c0;--orange:#f5934e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px}
+
+/* TOPBAR */
+.topbar{background:#141720;border-bottom:1px solid var(--border);padding:12px 28px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:50}
+.topbar .title{font-weight:700;font-size:15px}.topbar .title span{color:var(--blue)}
+.topbar .actions{display:flex;gap:8px}
+.btn{padding:7px 14px;border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--blue);color:#fff}.btn-primary:hover{background:#4a7de8}
+.btn-ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}.btn-ghost:hover{color:var(--text);border-color:var(--text)}
+.btn-green{background:rgba(61,214,140,.15);color:var(--green);border:1px solid rgba(61,214,140,.3)}.btn-green:hover{background:rgba(61,214,140,.25)}
+.btn-yellow{background:rgba(245,197,66,.15);color:var(--yellow);border:1px solid rgba(245,197,66,.3)}.btn-yellow:hover{background:rgba(245,197,66,.25)}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:3px 9px;border-radius:10px;font-weight:600;background:rgba(61,214,140,.12);color:var(--green);margin-left:8px}
+
+/* LAYOUT */
+.container{max-width:1400px;margin:0 auto;padding:24px 28px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.full{margin-bottom:20px}
+.sep{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px;margin-top:4px;display:flex;align-items:center;gap:8px}
+.sep::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* CARDS */
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px}
+.card h2{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
+.scard{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:18px;transition:all .15s}
+.scard .lbl{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;font-weight:600;margin-bottom:7px}
+.scard .val{font-size:24px;font-weight:700}
+.scard .sub{font-size:11px;color:var(--muted);margin-top:5px}
+.g{color:var(--green)}.r{color:var(--red)}.b{color:var(--blue)}.y{color:var(--yellow)}.p{color:var(--purple)}
+.bl-g{border-left:3px solid var(--green)}.bl-r{border-left:3px solid var(--red)}.bl-b{border-left:3px solid var(--blue)}.bl-y{border-left:3px solid var(--yellow)}
+
+/* EDITABLE VALUES */
+.editable{cursor:pointer;border-radius:4px;padding:1px 4px;transition:all .12s;display:inline-block}
+.edit-mode .editable:hover{background:rgba(91,141,238,.15);outline:1px dashed var(--blue)}
+.editable input{background:var(--card2);border:1px solid var(--blue);border-radius:4px;color:var(--text);font-size:inherit;font-weight:inherit;font-family:inherit;padding:2px 6px;width:140px;outline:none}
+.edit-mode-indicator{display:none;align-items:center;gap:6px;font-size:11px;color:var(--yellow);font-weight:600}
+.edit-mode .edit-mode-indicator{display:flex}
+
+/* UPLOAD AREA */
+.upload-zone{border:2px dashed var(--border);border-radius:12px;padding:32px;text-align:center;cursor:pointer;transition:all .2s;background:rgba(91,141,238,.03)}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--blue);background:rgba(91,141,238,.08)}
+.upload-zone h3{font-size:14px;font-weight:600;margin-bottom:6px}
+.upload-zone p{font-size:12px;color:var(--muted)}
+.upload-log{margin-top:12px;font-size:12px;color:var(--muted);text-align:left;background:var(--card2);border-radius:8px;padding:10px;max-height:100px;overflow-y:auto;display:none}
+.upload-log .log-ok{color:var(--green)}.upload-log .log-warn{color:var(--yellow)}.upload-log .log-err{color:var(--red)}
+
+/* DETAIL PANEL */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:100;opacity:0;pointer-events:none;transition:opacity .2s;backdrop-filter:blur(3px)}
+.overlay.open{opacity:1;pointer-events:all}
+.panel{position:fixed;right:0;top:0;bottom:0;width:480px;background:#181b28;border-left:1px solid var(--border);z-index:101;transform:translateX(100%);transition:transform .25s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;overflow-y:auto}
+.panel.open{transform:translateX(0)}
+.panel-head{padding:18px 22px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:flex-start;position:sticky;top:0;background:#181b28;z-index:1}
+.panel-head h3{font-size:15px;font-weight:700}
+.panel-close{background:none;border:none;color:var(--muted);font-size:20px;cursor:pointer}
+.panel-body{padding:18px 22px;flex:1}
+.p-sec{margin-bottom:20px}
+.p-sec h4{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+.p-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #1e2235;font-size:13px}
+.p-row:last-child{border-bottom:none}
+.p-val{font-weight:700}
+.p-total{display:flex;justify-content:space-between;padding:11px 14px;border-radius:8px;margin-top:8px;font-weight:700}
+.pt-g{background:rgba(61,214,140,.09);border:1px solid rgba(61,214,140,.2)}
+.pt-r{background:rgba(245,104,94,.09);border:1px solid rgba(245,104,94,.2)}
+.pt-b{background:rgba(91,141,238,.09);border:1px solid rgba(91,141,238,.2)}
+.pt-y{background:rgba(245,197,66,.09);border:1px solid rgba(245,197,66,.2)}
+.pnote{font-size:11px;color:var(--muted);line-height:1.7;padding:9px 12px;background:#1e2235;border-radius:7px;margin-top:8px}
+.pnote span{color:var(--yellow)}
+
+/* CHARTS */
+.ch{position:relative}.ch-200{height:200px}.ch-240{height:240px}.ch-260{height:260px}
+
+/* TABLE */
+table{width:100%;border-collapse:collapse}
+th{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px;font-weight:600;padding:7px 10px;text-align:left;border-bottom:1px solid var(--border)}
+td{padding:9px 10px;border-bottom:1px solid #1e2235;font-size:13px}
+tr:last-child td{border-bottom:none}
+td.amt{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+td.neg{color:var(--red)}.td-pos{color:var(--green)}
+
+/* NOTIFY */
+.notify{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#252a3f;border:1px solid var(--blue);border-radius:10px;padding:10px 20px;font-size:13px;font-weight:600;color:var(--blue);z-index:200;opacity:0;pointer-events:none;transition:opacity .3s;white-space:nowrap}
+.notify.show{opacity:1}
+
+@media(max-width:1100px){.grid4{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.grid3{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+
+<!-- ══ TOPBAR ══ -->
+<div class="topbar">
+  <div>
+    <span class="title">💰 <span>Privatøkonomi</span> – Andreas & Thea Nørredal Olsen</span>
+    <span id="updatedBadge" class="badge">📅 <span id="updatedLabel"></span></span>
+  </div>
+  <div class="actions">
+    <div class="edit-mode-indicator">✏️ Redigeringstilstand – klik på et tal for at ændre det</div>
+    <button class="btn btn-ghost" onclick="toggleEdit()" id="editBtn">✏️ Rediger</button>
+    <button class="btn btn-yellow" onclick="openUploadPanel()">📂 Upload filer</button>
+    <button class="btn btn-green" onclick="exportHTML()">💾 Gem dashboard</button>
+  </div>
+</div>
+
+<!-- ══ OVERLAY + PANEL ══ -->
+<div class="overlay" id="overlay" onclick="closePanel()"></div>
+<div class="panel" id="panel">
+  <div class="panel-head">
+    <h3 id="panel-title"></h3>
+    <button class="panel-close" onclick="closePanel()">✕</button>
+  </div>
+  <div class="panel-body" id="panel-body"></div>
+</div>
+
+<!-- ══ NOTIFY ══ -->
+<div class="notify" id="notify"></div>
+
+<div class="container">
+
+<!-- UPLOAD SECTION (hidden by default, shown via button) -->
+<div id="uploadSection" style="display:none" class="full">
+  <div class="card">
+    <h2>📂 Upload & Opdater data
+      <button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="closeUpload()">Luk ✕</button>
+    </h2>
+    <div class="upload-zone" id="uploadZone">
+      <h3>Træk filer hertil eller klik for at vælge</h3>
+      <p>Understøtter: bankudtog (.csv), Økonomi_Overblik (.xlsx), lønsedler, kontooplysninger</p>
+      <p style="margin-top:6px;color:var(--blue);font-size:11px">CSV: opdaterer kontosaldi · Excel: opdaterer alle nøgletal · Læsning sker lokalt i din browser</p>
+      <input type="file" id="fileInput" multiple accept=".csv,.xlsx,.xls,.pdf" style="display:none">
+    </div>
+    <div class="upload-log" id="uploadLog"></div>
+  </div>
+</div>
+
+<!-- ══ SUMMARY CARDS ══ -->
+<div class="sep">Overblik</div>
+<div class="grid4">
+  <div class="scard bl-g" onclick="openPanel('income')" style="cursor:pointer">
+    <div class="lbl">Samlet indkomst/md.</div>
+    <div class="val g" id="c-total-income"></div>
+    <div class="sub" id="c-income-sub"></div>
+  </div>
+  <div class="scard bl-r" onclick="openPanel('fixed')" style="cursor:pointer">
+    <div class="lbl">Faste udgifter/md.</div>
+    <div class="val r" id="c-total-fixed"></div>
+    <div class="sub">Bolig, lån, forsikring, faglig, abo</div>
+  </div>
+  <div class="scard bl-y" onclick="openPanel('variable')" style="cursor:pointer">
+    <div class="lbl">Variable udgifter/md.</div>
+    <div class="val y" id="c-total-variable"></div>
+    <div class="sub">Mad, transport, tøj, fritid (estimat)</div>
+  </div>
+  <div class="scard bl-b" onclick="openPanel('surplus')" style="cursor:pointer">
+    <div class="lbl">Rådighedsbeløb/md.</div>
+    <div class="val b" id="c-surplus"></div>
+    <div class="sub" id="c-surplus-sub"></div>
+  </div>
+</div>
+
+<!-- ══ NETTOFORMUE + PENGEFLOW ══ -->
+<div class="sep">Formue & Pengeflow</div>
+<div class="grid2">
+  <div class="card" onclick="openPanel('networth')" style="cursor:pointer">
+    <h2>📊 Nettoformue <span style="font-size:10px;color:var(--blue);font-weight:500;letter-spacing:0;text-transform:none">Klik for detaljer →</span></h2>
+    <div id="nwRows"></div>
+    <div style="display:flex;justify-content:space-between;padding:12px 0;border-top:2px solid var(--border);margin-top:8px">
+      <span style="font-weight:700;font-size:15px">NETTOFORMUE</span>
+      <span class="g" style="font-weight:700;font-size:22px" id="c-networth"></span>
+    </div>
+  </div>
+  <div class="card" onclick="openPanel('flow')" style="cursor:pointer">
+    <h2>💸 Månedligt pengeflow <span style="font-size:10px;color:var(--blue);font-weight:500;letter-spacing:0;text-transform:none">Klik →</span></h2>
+    <div id="flowRows"></div>
+    <div class="ch ch-200" style="margin-top:14px"><canvas id="flowChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ══ GÆLD + FASTE ══ -->
+<div class="sep">Gæld & Faste udgifter</div>
+<div class="grid2">
+  <div class="card" onclick="openPanel('debt')" style="cursor:pointer">
+    <h2>🔴 Gældssammensætning <span id="c-total-debt-h" style="color:var(--muted);font-weight:400"></span> <span style="font-size:10px;color:var(--blue);font-weight:500;letter-spacing:0;text-transform:none">Klik →</span></h2>
+    <div style="display:flex;gap:20px;align-items:center">
+      <div style="flex:0 0 180px"><div class="ch ch-200"><canvas id="debtChart"></canvas></div></div>
+      <div style="flex:1" id="debtLegend"></div>
+    </div>
+  </div>
+  <div class="card" onclick="openPanel('fixed')" style="cursor:pointer">
+    <h2>📌 Faste udgifter – <span id="c-total-fixed-h"></span>/md. <span style="font-size:10px;color:var(--blue);font-weight:500;letter-spacing:0;text-transform:none">Klik →</span></h2>
+    <div class="ch ch-240"><canvas id="fixedChart"></canvas></div>
+  </div>
+</div>
+
+<!-- ══ VARIABLE + FORDELING ══ -->
+<div class="sep">Variable udgifter</div>
+<div class="grid2">
+  <div class="card" onclick="openPanel('variable')" style="cursor:pointer">
+    <h2>🛒 Variable udgifter – <span id="c-total-var-h"></span>/md. <span style="font-size:10px;color:var(--blue);font-weight:500;letter-spacing:0;text-transform:none">Klik →</span></h2>
+    <div class="ch ch-240"><canvas id="varChart"></canvas></div>
+  </div>
+  <div class="card" onclick="openPanel('income')" style="cursor:pointer">
+    <h2>💰 Indkomstfordeling <span style="font-size:10px;color:var(--blue);font-weight:500;letter-spacing:0;text-transform:none">Klik →</span></h2>
+    <div style="display:flex;gap:20px;align-items:center">
+      <div style="flex:0 0 180px"><div class="ch ch-200"><canvas id="incomeUseChart"></canvas></div></div>
+      <div style="flex:1" id="incomeUseRows"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ KONTI ══ -->
+<div class="sep">Konti & Lån</div>
+<div class="grid2">
+  <div class="card" onclick="openPanel('accounts')" style="cursor:pointer">
+    <h2>🏦 Kontoer <span style="font-size:10px;color:var(--blue);font-weight:500;letter-spacing:0;text-transform:none">Klik →</span></h2>
+    <table><thead><tr><th>Konto</th><th>Type</th><th style="text-align:right">Saldo</th></tr></thead>
+    <tbody id="accountsTable"></tbody></table>
+  </div>
+  <div class="card" onclick="openPanel('loans')" style="cursor:pointer">
+    <h2>📋 Låneoversigt <span style="font-size:10px;color:var(--blue);font-weight:500;letter-spacing:0;text-transform:none">Klik →</span></h2>
+    <table><thead><tr><th>Lån</th><th style="text-align:right">Rente</th><th style="text-align:right">Ydelse/md.</th><th style="text-align:right">Restgæld</th></tr></thead>
+    <tbody id="loansTable"></tbody></table>
+  </div>
+</div>
+
+</div><!-- /container -->
+
+<!-- ══════════════════════════════════════════════════
+     DATA – alle tal er her. Rediger denne blok
+     for at opdatere dashboardet manuelt.
+══════════════════════════════════════════════════ -->
+<script id="dataScript">
+/* ============================================================
+   DATABLOK – ret tal her for at opdatere dashboardet
+   ============================================================ */
+const DATA = {
+  meta: {
+    navn: "Andreas & Thea Nørredal Olsen",
+    adresse: "Åkjærsvej 11, 4600 Køge",
+    opdateret: "20. marts 2026",
+    boligvaerdi: 4275000,
+    boligSqm: 120
+  },
+  konti: {
+    "Lønkonto Andreas":   { saldo: 12910.78, type: "Lønkonto",  ejer: "Andreas" },
+    "Lønkonto Thea":      { saldo: 9784.38,  type: "Lønkonto",  ejer: "Thea" },
+    "Budgetkonto 1":      { saldo: 16254.85, type: "Budget",    ejer: "Fælles" },
+    "Andreas personlig":  { saldo: 1096.99,  type: "Personlig", ejer: "Andreas" },
+    "A Loge":             { saldo: 2457.20,  type: "Opsparing", ejer: "Andreas" },
+    "Benny Blæk":         { saldo: 707.42,   type: "Børnekonto",ejer: "Felix" },
+    "Felix Aktiesparekonto":{ saldo: 203.89, type: "Investering",ejer: "Felix" },
+    "Budgetkonto (gammel)":{ saldo: 167.73,  type: "Inaktiv",   ejer: "Fælles" }
+  },
+  gæld: {
+    "Realkreditlån (Totalkredit)": { restgaeld: 2569000,   rente: 0.023385, ydelse: 9779,    note: "F-kort · Åkjærsvej 11" },
+    "BoligPrioritet 1 (brugt)":    { restgaeld: 109627.22, rente: 0.0295,   ydelse: 269,     note: "Nordea · variabel rente" },
+    "Billån (Lån & Spar Bank)":    { restgaeld: 291712.50, rente: 0.0320,   ydelse: 3332.27, note: "Tesla Model Y" },
+    "SU-lån (UDK)":                { restgaeld: 412797.54, rente: 0.0260,   ydelse: 3459,    note: "Betales hver 2. md." },
+    "Cykellån (Nordea, Thea)":     { restgaeld: null,       rente: null,     ydelse: 491.62,  note: "Restgæld ukendt" }
+  },
+  indkomst: {
+    andreas:      { beloeb: 35535, note: "Gns. okt 2025–feb 2026" },
+    thea:         { beloeb: 29500, note: "Estimeret gns." },
+    borneydelse:  { beloeb: 2124,  note: "Fælles, Felix" }
+  },
+  fasteUdgifter: {
+    bolig: {
+      "Realkreditlån ydelse":         9778.96,
+      "BoligPrioritet rente":         269,
+      "Ejerforening (ADM.SERVICE FYN)": 2490
+    },
+    laan: {
+      "Billån (Lån & Spar)":          3332.27,
+      "SU-lån (÷2)":                  3459,
+      "Cykellån (Thea)":              491.62
+    },
+    forsikring: {
+      "Bilforsikring Tesla":          752.17,
+      "Husforsikring":                574.92,
+      "Sygeforsikring (Thea)":        435,
+      "Indboforsikring":              253.25,
+      "Bilforsikring VW up":          266.25,
+      "Årsrejseforsikring":           158.75,
+      "Motorcykelforsikring":         120.25,
+      "Personforsikring Thea":        96.08,
+      "Personforsikring Andreas":     68.83,
+      "Børneforsikring Felix":        51.58
+    },
+    faglig: {
+      "A-kasse Andreas":              517,
+      "A-kasse Thea":                 517,
+      "Dansk Psykolog Forening":      694,
+      "IDA Ingeniørforeningen":       292.75
+    },
+    boern: {
+      "Daginstitution (Køge Kommune)": 3029
+    },
+    telefon: {
+      "Telmore (Andreas)":            439,
+      "OiSTER (Thea)":                129
+    },
+    abonnementer: {
+      "World of Warcraft / Blizzard":  300,
+      "Pure Gym (Thea)":               295,
+      "Claude.ai":                     169.80,
+      "Herfølge Fitness (Andreas)":    169,
+      "Spotify (Thea)":                119,
+      "Disney+":                        59,
+      "Microsoft 365":                   9.99
+    }
+  },
+  variableUdgifter: {
+    "Dagligvarer – fysisk":           3772,
+    "Nemlig.com (online)":            3219,
+    "El / Gas / Vand":                3007,
+    "Tøj – Andreas":                  2014,
+    "Tøj – Thea":                     1240,
+    "Transport":                      1290,
+    "Restauranter & take-away":        685,
+    "Børnetøj":                        619,
+    "Helse & Sport":                   739,
+    "Frisør & skønhed":                315,
+    "Apotek & Matas":                  237,
+    "Ejendomsskat (÷6)":               176,
+    "Kaffe & bagerier":                188,
+    "Gaming & abonnementer (ekstra)":  327,
+    "Kæledyr":                         129,
+    "Diverse":                         299
+  }
+};
+</script>
+
+<!-- ══ APP LOGIC ══ -->
+<script>
+/* ─── helpers ─── */
+const dk = n => {
+  if(n===null||n===undefined) return '–';
+  return Math.round(n).toLocaleString('da-DK') + ' kr.';
+};
+const pct = n => n.toFixed(1) + '%';
+let editMode = false;
+let charts = {};
+
+/* ─── derived values ─── */
+function calc() {
+  const likvid = Object.values(DATA.konti).reduce((s,a)=>s+a.saldo,0);
+  const totalGaeld = Object.values(DATA.gæld).reduce((s,a)=>s+(a.restgaeld||0),0);
+  const bolig = DATA.meta.boligvaerdi;
+  const networth = bolig + likvid - totalGaeld;
+  const totalIndkomst = Object.values(DATA.indkomst).reduce((s,a)=>s+a.beloeb,0);
+  const totalFast = Object.values(DATA.fasteUdgifter).reduce((cat,obj)=>cat+Object.values(obj).reduce((s,v)=>s+v,0),0);
+  const totalVar = Object.values(DATA.variableUdgifter).reduce((s,v)=>s+v,0);
+  const surplus = totalIndkomst - totalFast - totalVar;
+  return { likvid, totalGaeld, bolig, networth, totalIndkomst, totalFast, totalVar, surplus };
+}
+
+/* ─── render ─── */
+function render() {
+  const C = calc();
+
+  // badge
+  document.getElementById('updatedLabel').textContent = DATA.meta.opdateret;
+
+  // summary cards
+  document.getElementById('c-total-income').textContent = dk(C.totalIndkomst);
+  document.getElementById('c-income-sub').textContent =
+    `Andreas ${dk(DATA.indkomst.andreas.beloeb)} · Thea ${dk(DATA.indkomst.thea.beloeb)}`;
+  document.getElementById('c-total-fixed').textContent = dk(C.totalFast);
+  document.getElementById('c-total-variable').textContent = dk(C.totalVar);
+  document.getElementById('c-surplus').textContent = dk(C.surplus);
+  document.getElementById('c-surplus-sub').textContent =
+    `${Math.round(C.surplus/C.totalIndkomst*100)}% af indkomst`;
+
+  // networth rows
+  const nwEl = document.getElementById('nwRows');
+  nwEl.innerHTML = [
+    ['🏠 Boligværdi','g', C.bolig],
+    ['💰 Likvide midler','g', C.likvid],
+    ['🏦 Total gæld','r', -C.totalGaeld]
+  ].map(([l,cls,v])=>`
+    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--border)">
+      <span>${l}</span>
+      <span class="${cls}" style="font-weight:700">${v<0?'−'+dk(-v):dk(v)}</span>
+    </div>`).join('');
+  document.getElementById('c-networth').textContent = dk(C.networth);
+
+  // flow rows
+  const flowEl = document.getElementById('flowRows');
+  flowEl.innerHTML = [
+    ['📥 Indkomst (netto)','flow-income','g', C.totalIndkomst, '+'],
+    ['📌 Faste udgifter','flow-exp','r', C.totalFast, '−'],
+    ['🛒 Variable udgifter','flow-var','y', C.totalVar, '−'],
+  ].map(([l,cls,col,v,sign])=>`
+    <div style="display:flex;justify-content:space-between;padding:9px 14px;border-radius:8px;margin-bottom:8px;
+      background:rgba(${col==='g'?'61,214,140':col==='r'?'245,104,94':'245,197,66'},.08);
+      border:1px solid rgba(${col==='g'?'61,214,140':col==='r'?'245,104,94':'245,197,66'},.2)">
+      <span style="font-weight:600">${l}</span>
+      <span class="${col}" style="font-weight:700;font-size:16px">${sign}${dk(v)}</span>
+    </div>`).join('');
+
+  // debt legend + header
+  const gArr = Object.entries(DATA.gæld);
+  document.getElementById('c-total-debt-h').textContent = dk(C.totalGaeld);
+  document.getElementById('debtLegend').innerHTML = gArr.map(([name,d],i)=>{
+    const cols=['#f5685e','#f5934e','#f5c542','#b06de3','#38d9c0'];
+    return `<div style="display:flex;justify-content:space-between;margin-bottom:8px">
+      <span style="color:${cols[i%cols.length]}">${name.split('(')[0].trim()}</span>
+      <strong style="color:${cols[i%cols.length]}">${d.restgaeld?dk(d.restgaeld):'?'}</strong>
+    </div>`;
+  }).join('');
+
+  // accounts table
+  document.getElementById('accountsTable').innerHTML = Object.entries(DATA.konti).map(([name,a])=>`
+    <tr><td>${name}</td><td style="color:var(--muted)">${a.type}</td>
+    <td class="amt ${a.saldo>0?'td-pos':'neg'}">${dk(a.saldo)}</td></tr>`).join('')+`
+    <tr style="border-top:2px solid var(--border)">
+      <td colspan="2" style="font-weight:700">TOTAL LIKVIDE MIDLER</td>
+      <td class="amt td-pos" style="font-size:15px">${dk(C.likvid)}</td>
+    </tr>`;
+
+  // loans table
+  document.getElementById('loansTable').innerHTML = Object.entries(DATA.gæld).map(([name,d])=>`
+    <tr>
+      <td>${name}<div style="font-size:11px;color:var(--muted)">${d.note}</div></td>
+      <td class="amt" style="color:var(--yellow)">${d.rente?pct(d.rente*100):'–'}</td>
+      <td class="amt neg">${dk(d.ydelse)}</td>
+      <td class="amt neg">${d.restgaeld?dk(d.restgaeld):'?'}</td>
+    </tr>`).join('')+`
+    <tr style="border-top:2px solid var(--border)">
+      <td style="font-weight:700">TOTAL GÆLD</td><td></td>
+      <td class="amt neg" style="font-weight:700">${dk(Object.values(DATA.gæld).reduce((s,d)=>s+d.ydelse,0))}/md.</td>
+      <td class="amt neg" style="font-size:15px;font-weight:700">${dk(C.totalGaeld)}</td>
+    </tr>`;
+
+  // fixed/var headers
+  document.getElementById('c-total-fixed-h').textContent = dk(C.totalFast);
+  document.getElementById('c-total-var-h').textContent = dk(C.totalVar);
+
+  // income use rows
+  document.getElementById('incomeUseRows').innerHTML = [
+    ['Faste udgifter', '#f5685e', C.totalFast/C.totalIndkomst*100],
+    ['Variable udgifter', '#f5c542', C.totalVar/C.totalIndkomst*100],
+    ['Rådighedsbeløb', '#3dd68c', C.surplus/C.totalIndkomst*100]
+  ].map(([l,c,p])=>`
+    <div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+        <span style="color:${c};font-size:12px">${l}</span>
+        <strong style="font-size:12px">${pct(p)}</strong>
+      </div>
+      <div style="background:#252938;border-radius:3px;height:6px">
+        <div style="width:${Math.max(0,p)}%;height:6px;background:${c};border-radius:3px"></div>
+      </div>
+    </div>`).join('');
+
+  renderCharts(C);
+}
+
+/* ─── charts ─── */
+const D='#1a1d27',B='#2a2f45',M='#7a82a0';
+Chart.defaults.color=M;Chart.defaults.borderColor=B;
+Chart.defaults.font.family="'Segoe UI',system-ui,sans-serif";
+
+function renderCharts(C) {
+  const gArr = Object.entries(DATA.gæld);
+  const gData = gArr.map(d=>d[1].restgaeld||0);
+  const gLabels = gArr.map(d=>d[0].split('(')[0].trim());
+  const gColors = ['rgba(245,104,94,.85)','rgba(245,148,78,.85)','rgba(245,197,66,.85)','rgba(176,109,227,.85)','rgba(56,217,192,.85)'];
+
+  rebuild('debtChart', {type:'doughnut',data:{labels:gLabels,datasets:[{data:gData,backgroundColor:gColors,borderColor:[D,D,D,D,D],borderWidth:3}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}: ${dk(c.parsed)}`}}}}});
+
+  // fixed chart
+  const fixCats = Object.entries(DATA.fasteUdgifter).map(([cat,obj])=>[cat, Object.values(obj).reduce((s,v)=>s+v,0)]);
+  const catColors = {'bolig':'rgba(245,104,94,.75)','laan':'rgba(245,148,78,.75)','forsikring':'rgba(91,141,238,.7)','faglig':'rgba(176,109,227,.7)','boern':'rgba(56,217,192,.7)','telefon':'rgba(245,197,66,.7)','abonnementer':'rgba(200,200,200,.5)'};
+  rebuild('fixedChart',{type:'bar',data:{labels:fixCats.map(f=>f[0].replace('Udgifter','').trim()),datasets:[{data:fixCats.map(f=>f[1]),backgroundColor:fixCats.map(f=>catColors[f[0]]||'rgba(150,150,200,.6)'),borderRadius:5}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${dk(c.parsed.x)}/md.`}}},scales:{x:{grid:{color:B},ticks:{color:M,font:{size:10}}},y:{grid:{display:false},ticks:{color:M,font:{size:11}}}}}});
+
+  // variable chart
+  const varArr = Object.entries(DATA.variableUdgifter);
+  const varCols = ['rgba(61,214,140,.75)','rgba(61,214,140,.6)','rgba(56,217,192,.7)','rgba(245,148,78,.8)','rgba(245,148,78,.65)','rgba(91,141,238,.75)','rgba(245,104,94,.7)','rgba(245,197,66,.7)','rgba(176,109,227,.7)','rgba(176,109,227,.6)','rgba(176,109,227,.5)','rgba(245,197,66,.55)','rgba(56,217,192,.5)','rgba(91,141,238,.55)','rgba(245,197,66,.55)','rgba(180,180,180,.4)'];
+  rebuild('varChart',{type:'bar',data:{labels:varArr.map(v=>v[0]),datasets:[{data:varArr.map(v=>v[1]),backgroundColor:varCols,borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${dk(c.parsed.x)}/md.`}}},scales:{x:{grid:{color:B},ticks:{color:M,font:{size:10}}},y:{grid:{display:false},ticks:{color:M,font:{size:10}}}}}});
+
+  // flow bar
+  rebuild('flowChart',{type:'bar',data:{labels:['Indkomst','Faste udgifter','Variable','Rådighedsbeløb'],datasets:[{data:[C.totalIndkomst,C.totalFast,C.totalVar,C.surplus],backgroundColor:['rgba(61,214,140,.7)','rgba(245,104,94,.7)','rgba(245,197,66,.7)','rgba(91,141,238,.7)'],borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${dk(c.parsed.y)}`}}},scales:{x:{grid:{display:false},ticks:{color:M,font:{size:10}}},y:{grid:{color:B},ticks:{color:M,font:{size:10},callback:v=>(v/1000).toFixed(0)+'k'}}}}});
+
+  // income use donut
+  rebuild('incomeUseChart',{type:'doughnut',data:{labels:['Faste udgifter','Variable udgifter','Rådighedsbeløb'],datasets:[{data:[C.totalFast,C.totalVar,Math.max(0,C.surplus)],backgroundColor:['rgba(245,104,94,.85)','rgba(245,197,66,.85)','rgba(61,214,140,.85)'],borderColor:[D,D,D],borderWidth:3}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}: ${dk(c.parsed)} (${Math.round(c.parsed/C.totalIndkomst*100)}%)`}}}}});
+}
+
+function rebuild(id, cfg) {
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), cfg);
+}
+
+/* ─── EDIT MODE ─── */
+function toggleEdit() {
+  editMode = !editMode;
+  document.body.classList.toggle('edit-mode', editMode);
+  document.getElementById('editBtn').textContent = editMode ? '✓ Afslut redigering' : '✏️ Rediger';
+  if(editMode) openEditPanel();
+}
+
+function openEditPanel() {
+  const C = calc();
+  document.getElementById('panel-title').textContent = '✏️ Rediger data';
+  document.getElementById('panel-body').innerHTML = buildEditForm();
+  openPanel_(true);
+}
+
+function buildEditForm() {
+  let html = '';
+
+  // Meta
+  html += `<div class="p-sec"><h4>Generelt</h4>`;
+  html += field('meta.opdateret', 'Opdateringsdato', DATA.meta.opdateret, 'text');
+  html += field('meta.boligvaerdi', 'Boligværdi (kr.)', DATA.meta.boligvaerdi, 'number');
+  html += `</div>`;
+
+  // Indkomst
+  html += `<div class="p-sec"><h4>Månedlig indkomst</h4>`;
+  html += field('indkomst.andreas.beloeb', 'Andreas løn netto', DATA.indkomst.andreas.beloeb, 'number');
+  html += field('indkomst.thea.beloeb', 'Thea løn netto', DATA.indkomst.thea.beloeb, 'number');
+  html += field('indkomst.borneydelse.beloeb', 'Børneydelse', DATA.indkomst.borneydelse.beloeb, 'number');
+  html += `</div>`;
+
+  // Konti
+  html += `<div class="p-sec"><h4>Kontosaldi</h4>`;
+  Object.entries(DATA.konti).forEach(([name,a])=>{
+    html += field(`konti.${name}.saldo`, name, a.saldo, 'number');
+  });
+  html += `</div>`;
+
+  // Gæld
+  html += `<div class="p-sec"><h4>Gæld – restgæld</h4>`;
+  Object.entries(DATA.gæld).forEach(([name,d])=>{
+    if(d.restgaeld !== null) html += field(`gæld.${name}.restgaeld`, name, d.restgaeld, 'number');
+  });
+  html += `</div>`;
+
+  // Faste nøgletal
+  html += `<div class="p-sec"><h4>Faste udgifter – nøgletal</h4>`;
+  html += field('fasteUdgifter.bolig.Realkreditlån ydelse', 'Realkreditlån ydelse', DATA.fasteUdgifter.bolig['Realkreditlån ydelse'], 'number');
+  html += field('fasteUdgifter.bolig.BoligPrioritet rente', 'BoligPrioritet rente', DATA.fasteUdgifter.bolig['BoligPrioritet rente'], 'number');
+  html += field('fasteUdgifter.laan.Billån (Lån & Spar)', 'Billån ydelse', DATA.fasteUdgifter.laan['Billån (Lån & Spar)'], 'number');
+  html += field('fasteUdgifter.laan.SU-lån (÷2)', 'SU-lån ydelse', DATA.fasteUdgifter.laan['SU-lån (÷2)'], 'number');
+  html += `</div>`;
+
+  // Variable
+  html += `<div class="p-sec"><h4>Variable udgifter (estimater)</h4>`;
+  Object.entries(DATA.variableUdgifter).forEach(([name,v])=>{
+    html += field(`variableUdgifter.${name}`, name, v, 'number');
+  });
+  html += `</div>`;
+
+  html += `<button class="btn btn-green" style="width:100%;margin-top:8px" onclick="saveEdit()">✓ Gem ændringer</button>`;
+  return html;
+}
+
+function field(path, label, val, type) {
+  return `<div class="p-row">
+    <label style="font-size:12px;flex:1;color:var(--muted)">${label}</label>
+    <input data-path="${path}" type="${type}" value="${val}"
+      style="background:var(--card2);border:1px solid var(--border);border-radius:6px;color:var(--text);
+             font-size:13px;font-weight:600;padding:5px 8px;width:160px;outline:none;text-align:right"
+      onfocus="this.style.borderColor='var(--blue)'" onblur="this.style.borderColor='var(--border)'">
+  </div>`;
+}
+
+function saveEdit() {
+  document.querySelectorAll('[data-path]').forEach(inp=>{
+    const path = inp.dataset.path.split('.');
+    let obj = DATA;
+    for(let i=0;i<path.length-1;i++) obj = obj[path[i]];
+    const key = path[path.length-1];
+    obj[key] = inp.type === 'number' ? parseFloat(inp.value)||0 : inp.value;
+  });
+  render();
+  notify('✓ Ændringer gemt — husk at trykke "Gem dashboard" for at bevare dem');
+  closePanel();
+  editMode = false;
+  document.body.classList.remove('edit-mode');
+  document.getElementById('editBtn').textContent = '✏️ Rediger';
+}
+
+/* ─── UPLOAD ─── */
+function openUploadPanel() {
+  document.getElementById('uploadSection').style.display = 'block';
+  document.getElementById('uploadSection').scrollIntoView({behavior:'smooth'});
+}
+function closeUpload() {
+  document.getElementById('uploadSection').style.display = 'none';
+}
+
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('click', ()=>document.getElementById('fileInput').click());
+uploadZone.addEventListener('dragover', e=>{e.preventDefault();uploadZone.classList.add('dragover')});
+uploadZone.addEventListener('dragleave', ()=>uploadZone.classList.remove('dragover'));
+uploadZone.addEventListener('drop', e=>{e.preventDefault();uploadZone.classList.remove('dragover');handleFiles(e.dataTransfer.files)});
+document.getElementById('fileInput').addEventListener('change', e=>handleFiles(e.target.files));
+
+function handleFiles(files) {
+  const log = document.getElementById('uploadLog');
+  log.style.display = 'block';
+  log.innerHTML = '';
+  Array.from(files).forEach(handleFile);
+}
+
+function logMsg(msg, type='ok') {
+  const log = document.getElementById('uploadLog');
+  const d = document.createElement('div');
+  d.className = 'log-'+type;
+  d.textContent = msg;
+  log.appendChild(d);
+  log.scrollTop = log.scrollHeight;
+}
+
+function handleFile(file) {
+  const name = file.name.toLowerCase();
+  logMsg(`📄 Behandler: ${file.name}...`);
+
+  if(name.endsWith('.csv')) {
+    Papa.parse(file, {
+      delimiter: ';',
+      skipEmptyLines: true,
+      complete: res => parseCSV(file.name, res.data)
+    });
+  } else if(name.endsWith('.xlsx') || name.endsWith('.xls')) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), {type:'array'});
+        parseExcel(file.name, wb);
+      } catch(err) { logMsg(`✗ Fejl ved læsning af Excel: ${err.message}`, 'err'); }
+    };
+    reader.readAsArrayBuffer(file);
+  } else {
+    logMsg(`⚠ ${file.name}: filtype understøttes endnu ikke direkte (CSV og Excel virker)`, 'warn');
+  }
+}
+
+function parseCSV(filename, rows) {
+  // Danish number format: 1.234,56 -> 1234.56
+  const parseDK = s => parseFloat(s.replace(/\./g,'').replace(',','.')) || 0;
+  if(rows.length < 2) { logMsg(`✗ ${filename}: ingen data fundet`, 'err'); return; }
+
+  // Last row with data has current balance in column index 3 (0-based)
+  const lastRow = rows[rows.length-1];
+  const balance = parseDK(lastRow[3]);
+  const fn = filename.toLowerCase().replace('.csv','');
+
+  // Map filename to account key
+  const map = {
+    'eksport andreas': 'Lønkonto Andreas',
+    'accounts': null, // special case
+    'eksport thea': 'Lønkonto Thea',
+    'eksport budgetkonto': 'Budgetkonto 1',
+    'eksport billån': null,
+    'eksport boligprioritet1': null,
+    'eksport boligprioritet2': null,
+  };
+
+  // accounts.csv: parse all accounts
+  if(fn.includes('accounts')) {
+    let count = 0;
+    rows.forEach(row => {
+      const parts = row[0] ? row[0].split(';') : row;
+      // format: nummer;valuta;navn;saldo;...
+      const accName = (parts[2]||'').trim();
+      const saldo = parseDK(parts[3]||'0');
+      const matched = Object.keys(DATA.konti).find(k => k.toLowerCase().includes(accName.toLowerCase().substring(0,8)));
+      if(matched) { DATA.konti[matched].saldo = saldo; count++; }
+    });
+    if(count>0) { logMsg(`✓ accounts.csv: opdaterede ${count} kontosaldi`, 'ok'); render(); }
+    else logMsg(`⚠ accounts.csv: ingen konti matchede`, 'warn');
+    return;
+  }
+
+  if(fn.includes('andreas')) {
+    DATA.konti['Lønkonto Andreas'].saldo = balance;
+    logMsg(`✓ ${filename}: Lønkonto Andreas → ${dk(balance)}`, 'ok');
+  } else if(fn.includes('thea')) {
+    DATA.konti['Lønkonto Thea'].saldo = balance;
+    logMsg(`✓ ${filename}: Lønkonto Thea → ${dk(balance)}`, 'ok');
+  } else if(fn.includes('budgetkonto')) {
+    DATA.konti['Budgetkonto 1'].saldo = balance;
+    logMsg(`✓ ${filename}: Budgetkonto 1 → ${dk(balance)}`, 'ok');
+  } else if(fn.includes('billån') || fn.includes('billan')) {
+    const absVal = Math.abs(balance);
+    DATA.gæld['Billån (Lån & Spar Bank)'].restgaeld = absVal;
+    logMsg(`✓ ${filename}: Billån restgæld → ${dk(absVal)}`, 'ok');
+  } else if(fn.includes('boligprioritet1')) {
+    const used = Math.abs(Math.min(0, balance));
+    DATA.gæld['BoligPrioritet 1 (brugt)'].restgaeld = used;
+    logMsg(`✓ ${filename}: BoligPrioritet 1 brugt → ${dk(used)}`, 'ok');
+  } else if(fn.includes('su')) {
+    const absVal = Math.abs(balance);
+    if(absVal > 0) { DATA.gæld['SU-lån (UDK)'].restgaeld = absVal; logMsg(`✓ ${filename}: SU-lån → ${dk(absVal)}`,'ok'); }
+  } else {
+    logMsg(`⚠ ${filename}: kunne ikke genkende kontotype – opdater manuelt`, 'warn');
+  }
+
+  // Parse salary from CSV (lønoverførsler)
+  const salaryCsv = fn.includes('andreas') || fn.includes('thea');
+  if(salaryCsv) {
+    const salaryRows = rows.filter(r=>(r[1]||'').toLowerCase().includes('lønoverførs'));
+    if(salaryRows.length > 0) {
+      const amounts = salaryRows.map(r=>parseDK(r[2])).filter(v=>v>0);
+      if(amounts.length) {
+        const avg = amounts.reduce((s,v)=>s+v,0)/amounts.length;
+        if(fn.includes('andreas')) { DATA.indkomst.andreas.beloeb = Math.round(avg); logMsg(`✓ Gns. løn Andreas: ${dk(avg)} (${amounts.length} mdr.)`, 'ok'); }
+        else if(fn.includes('thea')) { DATA.indkomst.thea.beloeb = Math.round(avg); logMsg(`✓ Gns. løn Thea: ${dk(avg)} (${amounts.length} mdr.)`, 'ok'); }
+      }
+    }
+  }
+
+  DATA.meta.opdateret = new Date().toLocaleDateString('da-DK', {day:'numeric',month:'long',year:'numeric'});
+  render();
+}
+
+function parseExcel(filename, wb) {
+  const fn = filename.toLowerCase();
+  let updated = 0;
+
+  // Try Overblik sheet
+  const overblik = wb.Sheets['Overblik'] || wb.Sheets[wb.SheetNames[0]];
+  if(overblik) {
+    const rows = XLSX.utils.sheet_to_json(overblik, {header:1, defval:''});
+    const parseDK = v => {
+      if(typeof v === 'number') return v;
+      if(typeof v === 'string') return parseFloat(v.replace(/\./g,'').replace(',','.')) || null;
+      return null;
+    };
+    rows.forEach(row => {
+      if(!row[1]) return;
+      const lbl = String(row[1]).trim().toLowerCase();
+      const val = parseDK(row[2]);
+      if(val === null) return;
+      // Map labels to DATA
+      if(lbl.includes('lønkonto andreas')) { DATA.konti['Lønkonto Andreas'].saldo = val; updated++; }
+      if(lbl.includes('lønkonto thea')) { DATA.konti['Lønkonto Thea'].saldo = val; updated++; }
+      if(lbl.includes('budgetkonto 1')) { DATA.konti['Budgetkonto 1'].saldo = val; updated++; }
+      if(lbl.includes('andreas personlig')) { DATA.konti['Andreas personlig'].saldo = val; updated++; }
+      if(lbl.includes('a loge')) { DATA.konti['A Loge'].saldo = val; updated++; }
+      if(lbl.includes('totalkredit f-kort') && lbl.includes('restgæld') || (lbl.includes('totalkredit') && val > 1000000)) { DATA.gæld['Realkreditlån (Totalkredit)'].restgaeld = val; updated++; }
+      if(lbl.includes('billån') && !lbl.includes('ydelse')) { DATA.gæld['Billån (Lån & Spar Bank)'].restgaeld = val; updated++; }
+      if(lbl.includes('su-lån')) { DATA.gæld['SU-lån (UDK)'].restgaeld = val; updated++; }
+      if(lbl.includes('seneste handelspris')) { DATA.meta.boligvaerdi = val; updated++; }
+      if(lbl.includes('andreas – løn') && val > 10000) { DATA.indkomst.andreas.beloeb = val; updated++; }
+      if(lbl.includes('thea – løn') && val > 10000) { DATA.indkomst.thea.beloeb = val; updated++; }
+    });
+  }
+
+  // Try Månedlig økonomi sheet
+  const maaned = wb.Sheets['Månedlig økonomi'];
+  if(maaned) {
+    const rows = XLSX.utils.sheet_to_json(maaned, {header:1, defval:''});
+    const parseDK = v => typeof v === 'number' ? v : null;
+    rows.forEach(row => {
+      if(!row[1]) return;
+      const lbl = String(row[1]).trim().toLowerCase();
+      const val = parseDK(row[2]);
+      if(val === null) return;
+      if(lbl.includes('totalkredit') && lbl.includes('ydelse')) { DATA.fasteUdgifter.bolig['Realkreditlån ydelse'] = val; updated++; }
+      if(lbl.includes('billån ydelse')) { DATA.fasteUdgifter.laan['Billån (Lån & Spar)'] = val; updated++; }
+      if(lbl.includes('ejerforening')) { DATA.fasteUdgifter.bolig['Ejerforening (ADM.SERVICE FYN)'] = val; updated++; }
+      if(lbl.includes('daginstitution')) { DATA.fasteUdgifter.boern['Daginstitution (Køge Kommune)'] = val; updated++; }
+    });
+  }
+
+  if(updated > 0) {
+    DATA.meta.opdateret = new Date().toLocaleDateString('da-DK', {day:'numeric',month:'long',year:'numeric'});
+    render();
+    logMsg(`✓ ${filename}: opdaterede ${updated} felter fra Excel`, 'ok');
+  } else {
+    logMsg(`⚠ ${filename}: ingen kendte felter fundet – tjek at arket hedder 'Overblik' eller 'Månedlig økonomi'`, 'warn');
+  }
+}
+
+/* ─── DETAIL PANELS ─── */
+const panelContent = {
+  income() {
+    const C = calc();
+    return `<div class="p-sec"><h4>Indkomstkilder</h4>
+      ${Object.entries(DATA.indkomst).map(([k,v])=>`
+        <div class="p-row"><div><div>${k==='andreas'?'👨 Andreas løn netto':k==='thea'?'👩 Thea løn netto':'👶 Børneydelse'}</div>
+        <div style="font-size:11px;color:var(--muted)">${v.note}</div></div>
+        <div class="p-val g">${dk(v.beloeb)}/md.</div></div>`).join('')}
+      <div class="p-total pt-g"><span>TOTAL NETTO</span><strong class="g" style="font-size:18px">${dk(C.totalIndkomst)}/md.</strong></div></div>`;
+  },
+  fixed() {
+    const C = calc();
+    let html = '';
+    Object.entries(DATA.fasteUdgifter).forEach(([cat,items])=>{
+      const sum = Object.values(items).reduce((s,v)=>s+v,0);
+      const catName = {bolig:'🏠 Bolig',laan:'💳 Lån',forsikring:'🛡️ Forsikring',faglig:'🎓 Faglig/A-kasse',boern:'👶 Børn',telefon:'📱 Telefon',abonnementer:'📺 Abonnementer'}[cat]||cat;
+      html += `<div class="p-sec"><h4>${catName} – ${dk(sum)}/md.</h4>`;
+      Object.entries(items).forEach(([name,val])=>{
+        html += `<div class="p-row"><div class="p-lbl">${name}</div><div class="p-val r">${dk(val)}</div></div>`;
+      });
+      html += `</div>`;
+    });
+    html += `<div class="p-total pt-r"><strong>TOTAL FASTE</strong><strong class="r" style="font-size:18px">${dk(C.totalFast)}/md.</strong></div>`;
+    return html;
+  },
+  variable() {
+    const C = calc();
+    let html = `<div class="p-sec"><h4>Variable udgifter – estimat</h4>`;
+    Object.entries(DATA.variableUdgifter).forEach(([name,val])=>{
+      html += `<div class="p-row"><div>${name}</div><div class="p-val y">${dk(val)}</div></div>`;
+    });
+    html += `</div><div class="p-total pt-y"><strong>TOTAL VARIABELT</strong><strong class="y" style="font-size:18px">${dk(C.totalVar)}/md.</strong></div>`;
+    return html;
+  },
+  surplus() {
+    const C = calc();
+    return `<div class="p-sec"><h4>Rådighedsbeløb</h4>
+      <div class="p-row"><div>Indkomst</div><div class="p-val g">+${dk(C.totalIndkomst)}</div></div>
+      <div class="p-row"><div>Faste udgifter</div><div class="p-val r">−${dk(C.totalFast)}</div></div>
+      <div class="p-row"><div>Variable udgifter</div><div class="p-val y">−${dk(C.totalVar)}</div></div>
+      <div class="p-total pt-b"><strong>RÅDIGHEDSBELØB</strong><strong class="b" style="font-size:22px">+${dk(C.surplus)}/md.</strong></div>
+      </div><div class="p-sec"><h4>I perspektiv</h4>
+      <div class="p-row"><div>Andel af indkomst</div><div class="p-val b">${pct(C.surplus/C.totalIndkomst*100)}</div></div>
+      <div class="p-row"><div>Per dag</div><div class="p-val b">${dk(C.surplus/30)}</div></div>
+      </div>`;
+  },
+  networth() {
+    const C = calc();
+    return `<div class="p-sec"><h4>Aktiver</h4>
+      <div class="p-row"><div>🏠 Boligværdi – Åkjærsvej 11<div style="font-size:11px;color:var(--muted)">${DATA.meta.boligSqm} m² · ${dk(DATA.meta.boligvaerdi/DATA.meta.boligSqm)}/m²</div></div><div class="p-val g">${dk(C.bolig)}</div></div>
+      <div class="p-row"><div>💰 Likvide midler</div><div class="p-val g">${dk(C.likvid)}</div></div>
+      </div><div class="p-sec"><h4>Passiver</h4>
+      ${Object.entries(DATA.gæld).map(([n,d])=>`<div class="p-row"><div>${n}</div><div class="p-val r">${d.restgaeld?'−'+dk(d.restgaeld):'?'}</div></div>`).join('')}
+      <div class="p-total pt-r"><span>Samlede passiver</span><strong class="r">−${dk(C.totalGaeld)}</strong></div>
+      </div><div class="p-total pt-g" style="margin-top:8px"><strong style="font-size:15px">NETTOFORMUE</strong><strong class="g" style="font-size:22px">${dk(C.networth)}</strong></div>
+      <div class="pnote" style="margin-top:10px"><span>ℹ</span> Boligværdi baseret på seneste handelspris. Opdater via redigering eller Excel-upload.</div>`;
+  },
+  flow() {
+    const C = calc();
+    return `<div class="p-sec"><h4>Pengeflow pr. måned</h4>
+      <div class="p-row"><div>📥 Total indkomst</div><div class="p-val g">+${dk(C.totalIndkomst)}</div></div>
+      <div class="p-row"><div>📌 Faste udgifter</div><div class="p-val r">−${dk(C.totalFast)}</div></div>
+      <div class="p-row"><div>🛒 Variable udgifter</div><div class="p-val y">−${dk(C.totalVar)}</div></div>
+      <div class="p-total pt-b"><strong>RÅDIGHEDSBELØB</strong><strong class="b" style="font-size:22px">+${dk(C.surplus)}</strong></div></div>`;
+  },
+  debt() {
+    return `<div class="p-sec"><h4>Alle lån</h4>
+      ${Object.entries(DATA.gæld).map(([name,d])=>`
+        <div style="background:var(--card2);border-radius:8px;padding:12px;margin-bottom:10px">
+          <div style="font-weight:700;margin-bottom:6px">${name}</div>
+          <div class="p-row" style="padding:4px 0"><div>Restgæld</div><div class="p-val r">${d.restgaeld?dk(d.restgaeld):'ukendt'}</div></div>
+          <div class="p-row" style="padding:4px 0"><div>Rente p.a.</div><div class="p-val y">${d.rente?pct(d.rente*100):'–'}</div></div>
+          <div class="p-row" style="padding:4px 0;border-bottom:none"><div>Ydelse/md.</div><div class="p-val r">${dk(d.ydelse)}</div></div>
+          <div style="font-size:11px;color:var(--muted);margin-top:4px">${d.note}</div>
+        </div>`).join('')}
+      <div class="p-total pt-r"><strong>TOTAL GÆLD</strong><strong class="r" style="font-size:18px">${dk(calc().totalGaeld)}</strong></div>`;
+  },
+  accounts() {
+    const C = calc();
+    return `<div class="p-sec"><h4>Alle konti</h4>
+      ${Object.entries(DATA.konti).map(([name,a])=>`
+        <div class="p-row"><div><div>${name}</div><div style="font-size:11px;color:var(--muted)">${a.type} · ${a.ejer}</div></div>
+        <div class="p-val ${a.saldo>0?'g':'r'}">${dk(a.saldo)}</div></div>`).join('')}
+      <div class="p-total pt-g"><span>TOTAL LIKVIDE MIDLER</span><strong class="g" style="font-size:18px">${dk(C.likvid)}</strong></div></div>`;
+  },
+  loans() {
+    return panelContent.debt();
+  }
+};
+
+function openPanel(key) {
+  if(editMode && key!=='edit') return;
+  document.getElementById('panel-title').textContent = {
+    income:'💰 Indkomst', fixed:'📌 Faste udgifter', variable:'🛒 Variable udgifter',
+    surplus:'✅ Rådighedsbeløb', networth:'📊 Nettoformue', flow:'💸 Pengeflow',
+    debt:'🔴 Gæld', accounts:'🏦 Konti', loans:'📋 Lån'
+  }[key]||key;
+  document.getElementById('panel-body').innerHTML = panelContent[key] ? panelContent[key]() : '';
+  openPanel_(true);
+}
+
+function openPanel_(show) {
+  document.getElementById('overlay').classList.toggle('open', show);
+  document.getElementById('panel').classList.toggle('open', show);
+  if(show) document.body.style.overflow='hidden';
+}
+function closePanel() { openPanel_(false); document.body.style.overflow=''; }
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closePanel(); });
+
+/* ─── EXPORT ─── */
+function exportHTML() {
+  const dataStr = JSON.stringify(DATA, null, 2);
+  const full = document.documentElement.outerHTML;
+  const newHTML = full.replace(
+    /const DATA = \{[\s\S]*?\};\n\/\* ====/,
+    `const DATA = ${dataStr};\n/* ====`
+  );
+  const blob = new Blob([newHTML], {type:'text/html'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `okonomi_${new Date().toISOString().slice(0,10)}.html`;
+  a.click();
+  notify('💾 Dashboard gemt som HTML-fil – upload til GitHub for at opdatere siden');
+}
+
+/* ─── NOTIFY ─── */
+function notify(msg) {
+  const el = document.getElementById('notify');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(()=>el.classList.remove('show'), 4000);
+}
+
+/* ─── INIT ─── */
+render();
+</script>
+</body>
+</html>
